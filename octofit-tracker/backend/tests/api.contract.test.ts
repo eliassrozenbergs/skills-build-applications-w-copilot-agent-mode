@@ -35,6 +35,14 @@ describe('OctoFit API contract', () => {
     const missingReferences = await request(app).post('/api/activities').send({ userId: new mongoose.Types.ObjectId().toString(), teamId: new mongoose.Types.ObjectId().toString(), type: 'run', minutes: 30 });
     expect(missingReferences.status).toBeGreaterThanOrEqual(400);
     expect(missingReferences.status).toBeLessThan(500);
+    const otherTeam = await Team.create({ name: 'Other team', mascot: 'Other', members: [] });
+    const mismatchedTeam = await request(app).post('/api/activities').send({
+      userId: user._id.toString(),
+      teamId: otherTeam._id.toString(),
+      type: 'run',
+      minutes: 30,
+    });
+    expect(mismatchedTeam.status).toBe(400);
     for (const malformed of [{ userId: 'not-an-id', teamId: team._id.toString() }, { userId: user._id.toString(), teamId: 'not-an-id' }]) {
       const response = await request(app).post('/api/activities').send({ ...malformed, type: 'run', minutes: 30 });
       expect(response.status).toBeGreaterThanOrEqual(400);
@@ -53,15 +61,44 @@ describe('OctoFit API contract', () => {
   });
   it('creates teams and exposes members', async () => {
     const member = await User.create({ name: 'Mona', email: 'mona@example.com', fitnessGoal: 'endurance' });
+    const previousTeam = await Team.create({ name: 'Previous team', mascot: 'Previous', members: [member._id] });
+    await User.updateOne({ _id: member._id }, { $set: { team: previousTeam._id } });
     const invalid = await request(app).post('/api/teams').send({ mascot: 'Mona' });
     expect(invalid.status).toBe(400);
     const created = await request(app).post('/api/teams').send({ name: 'Octocats', mascot: 'Mona', members: [member._id.toString()] });
     expect(created.status).toBe(201);
     expect(created.body.team).toMatchObject({ name: 'Octocats', mascot: 'Mona' });
+    const updatedMember = await User.findById(member._id);
+    expect(updatedMember?.team?.toString()).toBe(created.body.team._id);
+    const updatedPreviousTeam = await Team.findById(previousTeam._id);
+    expect(updatedPreviousTeam?.members.map((id) => id.toString())).not.toContain(member._id.toString());
     const listed = await request(app).get('/api/teams');
-    expect(listed.body.teams).toHaveLength(1);
-    expect(listed.body.teams[0]).toMatchObject({ name: 'Octocats', mascot: 'Mona' });
-    expect(listed.body.teams[0].members.map((id: string) => id.toString())).toContain(member._id.toString());
+    const listedTeam = listed.body.teams.find(({ name }: { name: string }) => name === 'Octocats');
+    expect(listedTeam).toMatchObject({ name: 'Octocats', mascot: 'Mona' });
+    expect(listedTeam.members).toContainEqual(expect.objectContaining({ name: 'Mona', email: 'mona@example.com' }));
+  });
+  it('rejects invalid team members before changing any memberships', async () => {
+    const { user, team } = await createUserAndTeam('Mona', 'mona@example.com', 'Mona');
+    const initialTeamCount = await Team.countDocuments();
+
+    const malformedMember = await request(app).post('/api/teams').send({
+      name: 'Invalid team',
+      mascot: 'Invalid',
+      members: [user._id.toString(), 'not-an-id'],
+    });
+    expect(malformedMember.status).toBe(400);
+
+    const missingMember = await request(app).post('/api/teams').send({
+      name: 'Invalid team',
+      mascot: 'Invalid',
+      members: [new mongoose.Types.ObjectId().toString()],
+    });
+    expect(missingMember.status).toBe(404);
+    expect(await Team.countDocuments()).toBe(initialTeamCount);
+    const unchangedUser = await User.findById(user._id);
+    expect(unchangedUser?.team?.toString()).toBe(team._id.toString());
+    const unchangedTeam = await Team.findById(team._id);
+    expect(unchangedTeam?.members.map((id) => id.toString())).toContain(user._id.toString());
   });
   it('orders leaderboard entries by total points', async () => {
     const mona = await createUserAndTeam('Mona', 'mona@example.com', 'Mona', 'Octocats');

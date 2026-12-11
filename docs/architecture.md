@@ -26,24 +26,35 @@ OctoFit Tracker is a three-tier application for a school fitness program. The st
 | Leaderboard | `GET /api/leaderboard` | Return teams ordered by the sum of their activity points, highest first. Each entry has `teamName`, `totalPoints`, and a 1-based `rank`. |
 | Workout suggestions | `GET /api/workouts/suggestions/:userEmail` | Recommend workouts from recent activity patterns for the matching seeded user's email address. The first suggestion's `focus` matches that user's goal or recent activity, with a `reason` explaining why. An email with no matching user returns a deliberate 4xx (for example, `404`). |
 
+
 ## Implementation decisions
 
-Record your plan here before editing code.
-
-- Presentation tier decision:
-- Logic tier decision:
-- Data tier decision:
-- Activity tracking approach:
-- Team management approach:
-- Leaderboard approach:
-- Workout suggestions approach:
+- **Presentation tier decision:** Keep React components in the frontend and use the shared API client. Implement loading, success, empty, and error states for fetched data.
+- **Logic tier decision:** Keep business logic and request validation in Express routes/services. Return appropriate HTTP status codes and consistent API responses.
+- **Data tier decision:** Use Mongoose models with required-field validation. Preserve the existing seed behavior and MongoDB data structure.
+- **Activity tracking approach:** Validate `userId` and `teamId`, verify that both records exist, reject invalid requests with 4xx responses, and calculate points and `occurredAt` when creating activities.
+- **Team management approach:** Support listing and creating teams, preserve `name` and `mascot`, include members, and reject teams without a name with HTTP 400.
+- **Leaderboard approach:** Calculate total activity points for each team, sort teams by total points in descending order, and assign 1-based ranks.
+- **Workout suggestions approach:** Find the seeded user by email, use their goal or recent activity to determine the first workout suggestion, include a reason, and return a 4xx response for unknown users.
 
 ## Test plan
 
-Record the commands you run and what each failure means.
+- **Data-tier command:** `npm run test:data --prefix octofit-tracker/backend`
+  - Verifies required-field validation for User, Team, Activity, and Workout models, as well as seed behavior.
+- **API command:** `npm run test:api --prefix octofit-tracker/backend`
+  - Verifies activity and team validation, leaderboard ranking, and workout suggestions.
+- **Frontend command:** `npm test --prefix octofit-tracker/frontend`
+  - Verifies API requests, rendered data, loading states, empty states, and error states.
+- **Backend build command:** `npm run build --prefix octofit-tracker/backend`
+  - Verifies that the backend TypeScript application compiles successfully.
+- **Frontend build command:** `npm run build --prefix octofit-tracker/frontend`
+  - Verifies that the frontend application builds successfully.
 
-- Data-tier command: `npm run test:data --prefix octofit-tracker/backend`
-- API command: `npm run test:api --prefix octofit-tracker/backend`
-- Frontend command: `npm test --prefix octofit-tracker/frontend`
-- Backend build command: `npm run build --prefix octofit-tracker/backend`
-- Frontend build command: `npm run build --prefix octofit-tracker/frontend`
+### Initial test baseline
+
+- Data contract tests: 4 failed, 1 passed.
+- API contract tests: 4 failed.
+- Frontend contract tests: 15 failed.
+- Backend build: passed.
+- Frontend build: passed.
+- Exercise-validation: 4 failures out of 42, including README badge and toolkit/YAML validation checks. These are separate from application contract failures.

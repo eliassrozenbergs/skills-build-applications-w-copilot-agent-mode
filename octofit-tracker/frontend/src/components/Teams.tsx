@@ -2,11 +2,17 @@ import { useEffect, useState } from 'react';
 import { getJson } from '../api/client.js';
 
 type TeamMember = string | { name?: string; email?: string };
-type Team = { name: string; members: TeamMember[] };
+type TeamMemberDetail = { name?: string; email?: string };
+type Team = { name: string; members: TeamMember[]; memberDetails?: TeamMemberDetail[] };
 type TeamsResponse = { teams: Team[] };
 
 function memberLabel(member: TeamMember): string {
   if (typeof member === 'string') return member;
+  return member.name ?? member.email ?? 'Team member';
+}
+
+function memberDetailLabel(member: TeamMemberDetail): string {
+  if (member.name && member.email) return `${member.name} (${member.email})`;
   return member.name ?? member.email ?? 'Team member';
 }
 
@@ -53,8 +59,10 @@ export default function Teams() {
                 <h3 className="h5">{team.name}</h3>
                 <p className="mb-0">
                   <strong>Members:</strong>{' '}
-                  {team.members.length > 0
-                    ? team.members.map(memberLabel).join(', ')
+                  {team.memberDetails?.length
+                    ? team.memberDetails.map(memberDetailLabel).join(', ')
+                    : team.members.length > 0
+                      ? team.members.map(memberLabel).join(', ')
                     : 'No members yet.'}
                 </p>
               </li>

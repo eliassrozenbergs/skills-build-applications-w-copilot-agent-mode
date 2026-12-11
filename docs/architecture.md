@@ -28,8 +28,13 @@ OctoFit Tracker is a three-tier application for a school fitness program. The st
 
 
 ## Implementation decisions
+### Presentation tier
+- The presentation tier uses React 19 and Vite.
+- React components are responsible for displaying activities, teams, the leaderboard, and workout suggestions.
+- The frontend communicates with the backend through the shared API client.
+- The frontend must handle loading, success, empty, and error states for API requests.
+- Vite runs on port 5173 and proxies `/api` requests to the backend on port 8000.
 
-- **Presentation tier decision:** Keep React components in the frontend and use the shared API client. Implement loading, success, empty, and error states for fetched data.
 - **Logic tier decision:** Keep business logic and request validation in Express routes/services. Return appropriate HTTP status codes and consistent API responses.
 - **Data tier decision:** Use Mongoose models with required-field validation. Preserve the existing seed behavior and MongoDB data structure.
 - **Activity tracking approach:** Validate `userId` and `teamId`, verify that both records exist, reject invalid requests with 4xx responses, and calculate points and `occurredAt` when creating activities.

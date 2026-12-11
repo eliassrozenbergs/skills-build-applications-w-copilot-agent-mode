@@ -30,11 +30,14 @@ export async function createActivity(input: unknown) {
   }
 
   const [user, team] = await Promise.all([
-    User.exists({ _id: userId }),
+    User.findById(userId).select('team').lean(),
     Team.exists({ _id: teamId }),
   ]);
   if (!user || !team) {
     throw Object.assign(new Error('User or team not found'), { status: 404 });
+  }
+  if (user.team?.toString().toLowerCase() !== teamId.toLowerCase()) {
+    throw Object.assign(new Error('User does not belong to the supplied team'), { status: 400 });
   }
 
   return Activity.create({
@@ -48,7 +51,7 @@ export async function createActivity(input: unknown) {
 }
 
 export async function listTeams() {
-  return Team.find().lean();
+  return Team.find().populate('members', 'name email').lean();
 }
 
 export async function createTeam(input: unknown) {
@@ -80,15 +83,29 @@ export async function createTeam(input: unknown) {
     memberIds.push(memberId);
   }
 
-  if (memberIds.length > 0) {
-    const existingMembers = await User.find({ _id: { $in: memberIds } }).select('_id').lean();
+  const uniqueMemberIds = [...new Set(memberIds)];
+  if (uniqueMemberIds.length > 0) {
+    const existingMembers = await User.find({ _id: { $in: uniqueMemberIds } }).select('_id').lean();
     const existingMemberIds = new Set(existingMembers.map(({ _id }) => _id.toString().toLowerCase()));
-    if (memberIds.some((memberId) => !existingMemberIds.has(memberId.toLowerCase()))) {
+    if (uniqueMemberIds.some((memberId) => !existingMemberIds.has(memberId.toLowerCase()))) {
       throw Object.assign(new Error('One or more team members were not found'), { status: 404 });
     }
   }
 
-  return Team.create({ name, mascot, members: memberIds });
+  const team = await Team.create({ name, mascot, members: uniqueMemberIds });
+  if (uniqueMemberIds.length > 0) {
+    await Promise.all([
+      Team.updateMany(
+        { _id: { $ne: team._id }, members: { $in: uniqueMemberIds } },
+        { $pull: { members: { $in: uniqueMemberIds } } },
+      ),
+      User.updateMany(
+        { _id: { $in: uniqueMemberIds } },
+        { $set: { team: team._id } },
+      ),
+    ]);
+  }
+  return team;
 }
 
 export async function getLeaderboard() {

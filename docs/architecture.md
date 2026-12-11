@@ -27,20 +27,24 @@ OctoFit Tracker is a three-tier application for a school fitness program. The st
 | Workout suggestions | `GET /api/workouts/suggestions/:userEmail` | Recommend workouts from recent activity patterns for the matching seeded user's email address. The first suggestion's `focus` matches that user's goal or recent activity, with a `reason` explaining why. An email with no matching user returns a deliberate 4xx (for example, `404`). |
 
 
-## Implementation decisions
-### Presentation tier
-- The presentation tier uses React 19 and Vite.
-- React components are responsible for displaying activities, teams, the leaderboard, and workout suggestions.
-- The frontend communicates with the backend through the shared API client.
-- The frontend must handle loading, success, empty, and error states for API requests.
-- Vite runs on port 5173 and proxies `/api` requests to the backend on port 8000.
 
-- **Logic tier decision:** Keep business logic and request validation in Express routes/services. Return appropriate HTTP status codes and consistent API responses.
-- **Data tier decision:** Use Mongoose models with required-field validation. Preserve the existing seed behavior and MongoDB data structure.
-- **Activity tracking approach:** Validate `userId` and `teamId`, verify that both records exist, reject invalid requests with 4xx responses, and calculate points and `occurredAt` when creating activities.
-- **Team management approach:** Support listing and creating teams, preserve `name` and `mascot`, include members, and reject teams without a name with HTTP 400.
-- **Leaderboard approach:** Calculate total activity points for each team, sort teams by total points in descending order, and assign 1-based ranks.
-- **Workout suggestions approach:** Find the seeded user by email, use their goal or recent activity to determine the first workout suggestion, include a reason, and return a 4xx response for unknown users.
+
+## Implementation decisions
+
+- Presentation tier decision: Use React 19 and Vite to display activities, teams, the leaderboard, and workout suggestions. Use the shared API client for backend requests. Handle loading, success, empty, and error states. Vite runs on port 5173 and proxies /api requests to the backend on port 8000.
+
+- Logic tier decision: Keep business logic and request validation in Express routes and services. Return appropriate HTTP status codes and consistent API responses. The backend runs on port 8000.
+
+- Data tier decision: Use Mongoose models with required-field validation. Preserve the existing seed behavior and MongoDB data structure. MongoDB runs on port 27017.
+
+- Activity tracking approach: Validate userId and teamId, verify that both records exist, reject invalid requests with 4xx responses, and calculate points and occurredAt when creating activities.
+
+- Team management approach: Support listing and creating teams, preserve name and mascot, include members, and reject teams without a name with HTTP 400.
+
+- Leaderboard approach: Calculate total activity points for each team, sort teams by total points in descending order, and assign 1-based ranks.
+
+- Workout suggestions approach: Find the seeded user by email, use their goal or recent activity to determine the first workout suggestion, include a reason, and return a 4xx response for unknown users.
+
 
 ## Test plan
 
